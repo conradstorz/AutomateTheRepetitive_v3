@@ -1,0 +1,178 @@
+[project]
+name = "automate-the-repetitive-v3"
+version = "3.0.0"
+description = "Enhanced file processing automation system with intelligent handler dispatch"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    {name = "AutomateTheRepetitive Team"}
+]
+license = {text = "MIT"}
+keywords = ["automation", "file-processing", "business-intelligence", "reporting"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business",
+    "Topic :: System :: Monitoring",
+    "Topic :: Utilities",
+]
+
+dependencies = [
+    # Core data processing
+    "pandas>=2.2.0",
+    "numpy>=1.24.0",
+    "openpyxl>=3.1.0",
+    
+    # Logging and monitoring
+    "loguru>=0.7.0",
+    
+    # Email functionality
+    "imap-tools>=1.7.0",
+    
+    # Environment and configuration
+    "python-dotenv>=1.0.0",
+    
+    # Date/time handling
+    "python-dateutil>=2.8.0",
+    "whenever>=0.6.0",
+    
+    # HTTP requests
+    "requests>=2.31.0",
+    
+    # PDF processing (optional for enhanced features)
+    "weasyprint>=60.0; platform_system != 'Windows'",
+    "reportlab>=4.0.0",
+    
+    # File monitoring
+    "watchdog>=3.0.0",
+    
+    # Async support
+    "asyncio-mqtt>=0.13.0; extra == 'mqtt'",
+]
+
+[project.optional-dependencies]
+printing = [
+    "weasyprint>=60.0",
+    "pdfkit>=1.0.0",
+]
+
+email = [
+    "google-api-python-client>=2.100.0",
+    "google-auth-oauthlib>=1.0.0",
+]
+
+ai = [
+    "openai>=1.0.0",
+]
+
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+    "black>=23.0.0",
+    "flake8>=6.0.0",
+    "mypy>=1.0.0",
+    "pre-commit>=3.0.0",
+]
+
+all = [
+    "automate-the-repetitive-v3[printing,email,ai]",
+]
+
+[project.urls]
+Homepage = "https://github.com/conradstorz/AutomateTheRepetitive-v3"
+Repository = "https://github.com/conradstorz/AutomateTheRepetitive-v3.git"
+Documentation = "https://github.com/conradstorz/AutomateTheRepetitive-v3#readme"
+"Bug Tracker" = "https://github.com/conradstorz/AutomateTheRepetitive-v3/issues"
+
+[project.scripts]
+atr = "main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+include = [
+    "main.py",
+    "src/**/*.py",
+    "config/**/*.json",
+    "config/**/*.yaml",
+    "README.md",
+    "LICENSE",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+# Development tools configuration
+[tool.black]
+line-length = 100
+target-version = ['py310']
+include = '\.pyi?$'
+extend-exclude = '''
+/(
+  # directories
+  \.eggs
+  | \.git
+  | \.hg
+  | \.mypy_cache
+  | \.tox
+  | \.venv
+  | build
+  | dist
+)/
+'''
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra -q --strict-markers --strict-config"
+testpaths = ["tests"]
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+warn_unreachable = true
+strict_equality = true
+
+[[tool.mypy.overrides]]
+module = [
+    "pandas.*",
+    "openpyxl.*",
+    "weasyprint.*",
+    "reportlab.*",
+]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["src"]
+omit = ["tests/*", "*/test_*.py"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "if self.debug:",
+    "if settings.DEBUG",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if 0:",
+    "if __name__ == .__main__.:",
+]
