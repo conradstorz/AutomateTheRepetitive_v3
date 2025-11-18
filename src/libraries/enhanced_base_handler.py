@@ -22,16 +22,16 @@ from typing import Dict, Any, Optional, List
 from datetime import datetime
 from loguru import logger
 
-from libraries.standardized_handler_interface import ProcessingResult, ProcessingStatus
+from .standardized_handler_interface import ProcessingResult, ProcessingStatus
 
 # Import email notifier and configuration
-import sys
-current_dir = Path(__file__).parent
-src_path = current_dir.parent / "src" / "libraries" 
-sys.path.insert(0, str(src_path))
-
-from email_notifier import EmailNotifier
-from config import get_config
+from .email_notifier import EmailNotifier
+try:
+    from .config import get_config
+except ImportError:
+    logger.warning("Config module not available, using defaults")
+    def get_config():
+        return {}
 
 
 class EnhancedBaseHandler(ABC):

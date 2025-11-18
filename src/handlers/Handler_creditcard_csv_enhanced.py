@@ -120,7 +120,7 @@ current_dir = Path(__file__).parent
 src_path = current_dir.parent / "src" / "libraries" 
 sys.path.insert(0, str(src_path))
 
-from enhanced_base_handler import EnhancedBaseHandler
+from src.libraries.enhanced_base_handler import EnhancedBaseHandler
 
 # Required module-level constants for handler framework
 INPUT_DATA_FILE_SUFFIX = ".csv"

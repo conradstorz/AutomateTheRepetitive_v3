@@ -28,32 +28,26 @@ dependencies = [
     "pandas>=2.2.0",
     "numpy>=1.24.0",
     "openpyxl>=3.1.0",
-    
     # Logging and monitoring
     "loguru>=0.7.0",
-    
     # Email functionality
     "imap-tools>=1.7.0",
-    
     # Environment and configuration
     "python-dotenv>=1.0.0",
-    
     # Date/time handling
     "python-dateutil>=2.8.0",
     "whenever>=0.6.0",
-    
     # HTTP requests
     "requests>=2.31.0",
-    
     # PDF processing (optional for enhanced features)
     "weasyprint>=60.0; platform_system != 'Windows'",
     "reportlab>=4.0.0",
-    
     # File monitoring
     "watchdog>=3.0.0",
-    
     # Async support
     "asyncio-mqtt>=0.13.0; extra == 'mqtt'",
+    "pytest>=9.0.1",
+    "pytest-mock>=3.15.1",
 ]
 
 [project.optional-dependencies]

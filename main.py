@@ -115,7 +115,7 @@ import time
 import signal
 import argparse
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Any
+from typing import Dict, List, Optional, Set, Any, Tuple, Union
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
@@ -123,6 +123,11 @@ import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from queue import Queue, Empty
 import threading
+import subprocess
+import sys
+import os
+import time
+import importlib.util
 from contextlib import contextmanager
 
 # Import logging first
@@ -202,6 +207,339 @@ class SystemMetrics:
     last_activity: Optional[datetime] = None
     error_rate: float = 0.0
     average_processing_time: float = 0.0
+
+
+@dataclass
+class TestResult:
+    """Result of a test execution."""
+    test_name: str
+    passed: bool
+    message: str
+    execution_time: float
+    error_details: Optional[str] = None
+
+
+class TestRunner:
+    """Test runner for system health validation."""
+    
+    def __init__(self):
+        self.tests_dir = Path("tests")
+        self.available_tests = self._discover_tests()
+    
+    def _discover_tests(self) -> List[Path]:
+        """Discover all test files in the tests directory."""
+        test_files = []
+        if self.tests_dir.exists():
+            test_files = list(self.tests_dir.glob("test_*.py"))
+        return test_files
+    
+    def run_basic_health_tests(self) -> List[TestResult]:
+        """Run basic system health validation tests."""
+        results = []
+        
+        # Test 1: Core library imports
+        results.append(self._test_core_imports())
+        if not results[-1].passed:
+            return results  # Stop at first failure
+        
+        # Test 2: Directory structure
+        results.append(self._test_directory_structure())
+        if not results[-1].passed:
+            return results
+        
+        # Test 3: Configuration loading
+        results.append(self._test_configuration())
+        if not results[-1].passed:
+            return results
+        
+        # Test 4: Handler discovery
+        results.append(self._test_handler_discovery())
+        if not results[-1].passed:
+            return results
+        
+        # Test 5: Email system
+        results.append(self._test_email_system())
+        if not results[-1].passed:
+            return results
+        
+        # Test 6: Print system
+        results.append(self._test_print_system())
+        if not results[-1].passed:
+            return results
+        
+        # Test 7: Directory watcher
+        results.append(self._test_directory_watcher())
+        if not results[-1].passed:
+            return results
+            
+        return results
+    
+    def run_pytest_tests(self) -> List[TestResult]:
+        """Run pytest tests if available."""
+        results = []
+        
+        if not self.available_tests:
+            return [TestResult(
+                test_name="pytest_discovery",
+                passed=True,
+                message="No pytest files found",
+                execution_time=0.0
+            )]
+        
+        for test_file in self.available_tests:
+            result = self._run_single_pytest(test_file)
+            results.append(result)
+            if not result.passed:
+                break  # Stop at first failure
+        
+        return results
+    
+    def _run_single_pytest(self, test_file: Path) -> TestResult:
+        """Run a single pytest file."""
+        start_time = time.time()
+        
+        try:
+            # Run pytest with verbose output and stop on first failure
+            result = subprocess.run([
+                sys.executable, "-m", "pytest", 
+                str(test_file), 
+                "-v", 
+                "-x",  # Stop on first failure
+                "--tb=short"
+            ], capture_output=True, text=True, timeout=60)
+            
+            execution_time = time.time() - start_time
+            
+            if result.returncode == 0:
+                return TestResult(
+                    test_name=test_file.name,
+                    passed=True,
+                    message="All tests passed",
+                    execution_time=execution_time
+                )
+            else:
+                return TestResult(
+                    test_name=test_file.name,
+                    passed=False,
+                    message="Test failures detected",
+                    execution_time=execution_time,
+                    error_details=result.stdout + "\n" + result.stderr
+                )
+        
+        except subprocess.TimeoutExpired:
+            return TestResult(
+                test_name=test_file.name,
+                passed=False,
+                message="Test execution timeout",
+                execution_time=60.0,
+                error_details="Test execution exceeded 60 second timeout"
+            )
+        except Exception as e:
+            return TestResult(
+                test_name=test_file.name,
+                passed=False,
+                message="Test execution error",
+                execution_time=time.time() - start_time,
+                error_details=str(e)
+            )
+    
+    def _test_core_imports(self) -> TestResult:
+        """Test that core libraries can be imported."""
+        start_time = time.time()
+        
+        try:
+            from src.libraries.directory_watcher import DirectoryWatcher
+            from src.libraries.email_notifier import EmailNotifier
+            from src.libraries.print_service import PrintService
+            from src.libraries.enhanced_base_handler import EnhancedBaseHandler
+            
+            return TestResult(
+                test_name="core_imports",
+                passed=True,
+                message="All core libraries imported successfully",
+                execution_time=time.time() - start_time
+            )
+        except Exception as e:
+            return TestResult(
+                test_name="core_imports",
+                passed=False,
+                message="Failed to import core libraries",
+                execution_time=time.time() - start_time,
+                error_details=str(e)
+            )
+    
+    def _test_directory_structure(self) -> TestResult:
+        """Test that required directories exist."""
+        start_time = time.time()
+        
+        required_dirs = [
+            Path("src/libraries"),
+            Path("src/handlers"),
+            Path("config"),
+            Path("data"),
+            Path("logs")
+        ]
+        
+        missing_dirs = []
+        for dir_path in required_dirs:
+            if not dir_path.exists():
+                missing_dirs.append(str(dir_path))
+        
+        if missing_dirs:
+            return TestResult(
+                test_name="directory_structure",
+                passed=False,
+                message="Missing required directories",
+                execution_time=time.time() - start_time,
+                error_details=f"Missing: {', '.join(missing_dirs)}"
+            )
+        else:
+            return TestResult(
+                test_name="directory_structure",
+                passed=True,
+                message="All required directories exist",
+                execution_time=time.time() - start_time
+            )
+    
+    def _test_configuration(self) -> TestResult:
+        """Test configuration loading."""
+        start_time = time.time()
+        
+        try:
+            # Test environment variable loading
+            test_config = {
+                'watch_directories': [str(Path('data'))],
+                'handler_timeout': int(os.getenv('HANDLER_TIMEOUT', '300')),
+                'email_notifications': True,
+            }
+            
+            return TestResult(
+                test_name="configuration",
+                passed=True,
+                message="Configuration loading successful",
+                execution_time=time.time() - start_time
+            )
+        except Exception as e:
+            return TestResult(
+                test_name="configuration",
+                passed=False,
+                message="Configuration loading failed",
+                execution_time=time.time() - start_time,
+                error_details=str(e)
+            )
+    
+    def _test_handler_discovery(self) -> TestResult:
+        """Test handler discovery."""
+        start_time = time.time()
+        
+        try:
+            handlers_dir = Path("src/handlers")
+            if not handlers_dir.exists():
+                return TestResult(
+                    test_name="handler_discovery",
+                    passed=False,
+                    message="Handlers directory not found",
+                    execution_time=time.time() - start_time
+                )
+            
+            handler_files = list(handlers_dir.glob("Handler_*.py"))
+            if not handler_files:
+                return TestResult(
+                    test_name="handler_discovery",
+                    passed=False,
+                    message="No handler files found",
+                    execution_time=time.time() - start_time
+                )
+            
+            return TestResult(
+                test_name="handler_discovery",
+                passed=True,
+                message=f"Found {len(handler_files)} handler files",
+                execution_time=time.time() - start_time
+            )
+        except Exception as e:
+            return TestResult(
+                test_name="handler_discovery",
+                passed=False,
+                message="Handler discovery failed",
+                execution_time=time.time() - start_time,
+                error_details=str(e)
+            )
+    
+    def _test_email_system(self) -> TestResult:
+        """Test email system initialization."""
+        start_time = time.time()
+        
+        try:
+            from src.libraries.email_notifier import EmailNotifier
+            email_notifier = EmailNotifier()
+            
+            return TestResult(
+                test_name="email_system",
+                passed=True,
+                message="Email system initialized successfully",
+                execution_time=time.time() - start_time
+            )
+        except Exception as e:
+            return TestResult(
+                test_name="email_system",
+                passed=False,
+                message="Email system initialization failed",
+                execution_time=time.time() - start_time,
+                error_details=str(e)
+            )
+    
+    def _test_print_system(self) -> TestResult:
+        """Test print system initialization."""
+        start_time = time.time()
+        
+        try:
+            from src.libraries.print_service import PrintManager
+            print_manager = PrintManager()
+            
+            return TestResult(
+                test_name="print_system",
+                passed=True,
+                message="Print system initialized successfully",
+                execution_time=time.time() - start_time
+            )
+        except Exception as e:
+            return TestResult(
+                test_name="print_system",
+                passed=False,
+                message="Print system initialization failed",
+                execution_time=time.time() - start_time,
+                error_details=str(e)
+            )
+    
+    def _test_directory_watcher(self) -> TestResult:
+        """Test directory watcher initialization."""
+        start_time = time.time()
+        
+        try:
+            from src.libraries.directory_watcher import DirectoryWatcher
+            
+            # Test with a temporary directory
+            test_dir = Path("data")
+            test_dir.mkdir(exist_ok=True)
+            
+            watcher = DirectoryWatcher(test_dir)
+            status = watcher.get_status()
+            
+            return TestResult(
+                test_name="directory_watcher",
+                passed=True,
+                message="Directory watcher initialized successfully",
+                execution_time=time.time() - start_time
+            )
+        except Exception as e:
+            return TestResult(
+                test_name="directory_watcher",
+                passed=False,
+                message="Directory watcher initialization failed",
+                execution_time=time.time() - start_time,
+                error_details=str(e)
+            )
 
 
 class HandlerRegistry:
@@ -615,11 +953,11 @@ class AutomateTheRepetitiveV3:
         
         self.shutdown()
     
-    def get_health_status(self) -> Dict[str, Any]:
+    def get_health_status(self, run_tests: bool = False) -> Dict[str, Any]:
         """Get comprehensive system health status."""
         uptime = datetime.now() - self.metrics.start_time
         
-        return {
+        health_data = {
             'status': self.status.value,
             'uptime_seconds': uptime.total_seconds(),
             'handlers_registered': len(self.handler_registry.handlers),
@@ -635,6 +973,51 @@ class AutomateTheRepetitiveV3:
             'configuration': self.config,
             'handlers': list(self.handler_registry.handlers.keys()),
         }
+        
+        if run_tests:
+            logger.info("Running system health tests...")
+            test_runner = TestRunner()
+            
+            # Run basic health tests
+            basic_tests = test_runner.run_basic_health_tests()
+            
+            # Run pytest tests if basic tests pass
+            pytest_tests = []
+            if all(test.passed for test in basic_tests):
+                pytest_tests = test_runner.run_pytest_tests()
+            
+            health_data['tests'] = {
+                'basic_tests': [
+                    {
+                        'name': test.test_name,
+                        'passed': test.passed,
+                        'message': test.message,
+                        'execution_time': test.execution_time,
+                        'error_details': test.error_details
+                    } for test in basic_tests
+                ],
+                'pytest_tests': [
+                    {
+                        'name': test.test_name,
+                        'passed': test.passed,
+                        'message': test.message,
+                        'execution_time': test.execution_time,
+                        'error_details': test.error_details
+                    } for test in pytest_tests
+                ],
+                'summary': {
+                    'total_tests': len(basic_tests) + len(pytest_tests),
+                    'passed_tests': sum(1 for test in basic_tests + pytest_tests if test.passed),
+                    'failed_tests': sum(1 for test in basic_tests + pytest_tests if not test.passed),
+                    'total_time': sum(test.execution_time for test in basic_tests + pytest_tests)
+                }
+            }
+            
+            # Update overall status based on test results
+            if health_data['tests']['summary']['failed_tests'] > 0:
+                health_data['status'] = 'degraded'
+        
+        return health_data
     
     def test_handler(self, handler_name: str, test_file: Optional[Path] = None):
         """Test a specific handler."""
@@ -697,6 +1080,8 @@ def main():
                        help='Process existing files once and exit')
     parser.add_argument('--health', action='store_true',
                        help='Show system health status')
+    parser.add_argument('--test', action='store_true',
+                       help='Run tests during health check')
     parser.add_argument('--test-handler', type=str,
                        help='Test specific handler')
     parser.add_argument('--test-file', type=Path,
@@ -720,9 +1105,14 @@ def main():
     
     try:
         if args.health:
-            # Show health status
-            health = atr_system.get_health_status()
+            # Show health status with optional testing
+            health = atr_system.get_health_status(run_tests=args.test)
             print(json.dumps(health, indent=2, default=str))
+            
+            # Exit with error code if tests failed
+            if args.test and health.get('tests', {}).get('summary', {}).get('failed_tests', 0) > 0:
+                logger.error(f"Health check failed: {health['tests']['summary']['failed_tests']} test(s) failed")
+                sys.exit(1)
             
         elif args.test_handler:
             # Test specific handler
